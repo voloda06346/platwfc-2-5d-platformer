@@ -6,6 +6,7 @@ PLATWFC is a browser-based full 3D platform game. The production client uses Thr
 
 - `index.html` and `style.css` — user interface, HUD, touch controls and Workshop shell.
 - `src/game.js` — Three.js scene, player movement, camera, collectibles, interactions and render loop.
+- `src/animation.js` — procedural gait poses and run/sprint blending shared by local, bot and remote avatars.
 - `src/audio.js` — original procedural audio created through the Web Audio API.
 - `src/bots.js` — local AI companion movement and platform traversal.
 - `src/multiplayer.js` — browser WebSocket client and remote-player state.
