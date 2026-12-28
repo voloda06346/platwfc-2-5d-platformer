@@ -11,6 +11,7 @@ PLATWFC is a browser-based full 3D platform game. The production client uses Thr
 - `src/bots.js` — local AI companion movement and platform traversal.
 - `src/multiplayer.js` — browser WebSocket client and remote-player state.
 - `server/server.js` — HTTP asset allowlist, health endpoint, Workshop API and WebSocket lifecycle.
+- `server/addons.js` — strict validation and normalization for safe JSON Workshop add-ons.
 - `server/rooms.js` — room membership and the 16-player room limit.
 - `server/network.js` — small transport helpers for JSON messages.
 - `shared/protocol.js` — protocol constants shared by the client and server.
@@ -27,7 +28,7 @@ The browser client is also published through GitHub Pages. GitHub Pages is a sta
 ## Design boundaries
 
 - Keep gameplay modules in `src/` and server-only code in `server/`.
-- Treat Workshop JSON as untrusted input. Never execute imported code.
+- Treat Workshop JSON as untrusted input. Never execute imported code; movement mods may only tune bounded numeric values.
 - Keep player names, room IDs and movement values bounded and normalized.
 - Preserve the single full 3D runtime. Do not reintroduce legacy/2D game entry points.
 - Keep original audio and visual assets separate from third-party game assets.
