@@ -12,7 +12,7 @@ set "RUNNER=%TEMP%\PLATWFC-updater-%RANDOM%-%RANDOM%.bat"
 copy /b /y "%~f0" "%RUNNER%" >nul
 if errorlevel 1 (
   echo ERROR: Could not prepare the temporary updater.
-  pause
+  if not defined PLATWFC_NO_PAUSE pause
   exit /b 1
 )
 call "%RUNNER%" --worker "%ROOT%"
@@ -130,6 +130,7 @@ if not defined SOURCE (
 )
 
 if not exist "%SOURCE%\index.html" goto :invalid_archive
+if not exist "%SOURCE%\package.json" goto :invalid_archive
 if not exist "%SOURCE%\src\game.js" goto :invalid_archive
 if not exist "%SOURCE%\src\animation.js" goto :invalid_archive
 if not exist "%SOURCE%\src\progress.js" goto :invalid_archive
