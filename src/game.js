@@ -806,7 +806,7 @@ function updatePlayer(dt, elapsed) {
   const inputZ = ((keys.has("w") || gamepadKeys.has("w")) ? 1 : 0) - ((keys.has("s") || gamepadKeys.has("s")) ? 1 : 0);
   const inputLength = Math.hypot(inputX, inputZ);
   const sprinting = keys.has("boost") || gamepadKeys.has("boost");
-  const maxSpeed = sprinting ? 9.4 : 6.3;
+  const maxSpeed = sprinting ? 9.4 * activeMovement.sprintMultiplier : 6.3 * activeMovement.speedMultiplier;
 
   forwardDirection.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
   rightDirection.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
@@ -816,7 +816,7 @@ function updatePlayer(dt, elapsed) {
     moveDirection.addScaledVector(forwardDirection, inputZ / inputLength);
     moveDirection.normalize();
     const desiredVelocity = moveDirection.clone().multiplyScalar(maxSpeed);
-    const response = 1 - Math.exp(-(sprinting ? 8.5 : 12) * dt);
+    const response = 1 - Math.exp(-(sprinting ? 8.5 : 12) * activeMovement.accelerationMultiplier * dt);
     player.velocity.x += (desiredVelocity.x - player.velocity.x) * response;
     player.velocity.z += (desiredVelocity.z - player.velocity.z) * response;
     const targetFacing = Math.atan2(-moveDirection.x, -moveDirection.z);
@@ -1205,6 +1205,7 @@ const dataStatus = document.querySelector("#data-status");
 const appliedAddonIds = new Set();
 let installedAddons = [];
 let activeCosmetic = null;
+let activeMovement = { speedMultiplier: 1, sprintMultiplier: 1, accelerationMultiplier: 1 };
 
 const workshopPacks = [
   {
@@ -1241,15 +1242,28 @@ const workshopPacks = [
     description: "Новая оригинальная синтезированная музыкальная тема на закатном ладу.",
     type: "music",
     mood: "sunset"
+  },
+  {
+    schema: 1,
+    id: "super-speed-mode",
+    name: "SUPER SPEED MODE",
+    author: "PLATWFC Team",
+    version: "1.0.0",
+    description: "Суперскорость: 2.2× обычный бег, 2.6× спринт и 1.9× ускорение.",
+    type: "movement",
+    speedMultiplier: 2.2,
+    sprintMultiplier: 2.6,
+    accelerationMultiplier: 1.9
   }
 ];
 
 const typeLabels = {
   level: "НОВЫЙ МИР",
   cosmetic: "КОСТЮМ",
-  music: "МУЗЫКА"
+  music: "МУЗЫКА",
+  movement: "СУПЕРСКОРОСТЬ"
 };
-const typeIcons = { level: "☁", cosmetic: "✦", music: "♫" };
+const typeIcons = { level: "☁", cosmetic: "✦", music: "♫", movement: "⚡" };
 
 function setAvatarColors(avatar, bodyColor, accentColor) {
   const appearance = avatar?.userData?.appearance;
@@ -1279,6 +1293,14 @@ function applyAddon(addon) {
   }
 
   if (addon.type === "music") audio.setMood(addon.mood);
+
+  if (addon.type === "movement") {
+    activeMovement = {
+      speedMultiplier: addon.speedMultiplier,
+      sprintMultiplier: addon.sprintMultiplier,
+      accelerationMultiplier: addon.accelerationMultiplier
+    };
+  }
 }
 
 function showWorkshopMessage(message, isError = false) {
@@ -1361,7 +1383,8 @@ async function refreshWorkshop() {
     installedAddons = Array.isArray(data.addons) ? data.addons : [];
     for (const addon of installedAddons) applyAddon(addon);
     renderWorkshop();
-    showWorkshopMessage(`ПАПКА ${data.folder || "dlc-workshop"} · УСТАНОВЛЕНО: ${installedAddons.length}`);
+    const speedStatus = activeMovement.speedMultiplier > 1 || activeMovement.sprintMultiplier > 1 ? " · ⚡ SUPER SPEED ACTIVE" : "";
+    showWorkshopMessage(`ПАПКА ${data.folder || "dlc-workshop"} · УСТАНОВЛЕНО: ${installedAddons.length}${speedStatus}`);
   } catch (error) {
     showWorkshopMessage("Не удалось подключиться к локальной мастерской. Перезапусти сервер.", true);
   }
