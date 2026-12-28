@@ -37,6 +37,11 @@ if not exist "%PACKAGE_FILE%" (
   exit /b 1
 )
 
+echo.
+echo Checking for PLATWFC updates...
+call :check_for_updates
+echo.
+
 where node >nul 2>nul
 if errorlevel 1 (
   echo ERROR: Node.js was not found in PATH.
@@ -98,3 +103,53 @@ echo ERROR: Dependency installation failed with code %INSTALL_EXIT%.
 echo Check that server\package.json exists and that internet access works.
 pause
 exit /b %INSTALL_EXIT%
+
+:check_for_updates
+if not exist "%ROOT%UPDATE-PLATWFC.bat" exit /b 0
+where curl.exe >nul 2>nul
+if errorlevel 1 (
+  echo Auto-update check skipped: curl.exe is not available.
+  exit /b 0
+)
+
+set "UPDATE_JSON=%TEMP%\PLATWFC-check-%RANDOM%-%RANDOM%.json"
+set "LATEST_SHA="
+curl.exe --fail --location --silent --show-error --connect-timeout 8 --max-time 18 -H "User-Agent: PLATWFC-AutoUpdater" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/voloda06346/platwfc-2-5d-platformer/commits/main" --output "%UPDATE_JSON%" >nul 2>nul
+if errorlevel 1 (
+  if exist "%UPDATE_JSON%" del /q "%UPDATE_JSON%" >nul 2>nul
+  echo GitHub is unavailable. Continuing with the installed version.
+  exit /b 0
+)
+
+for /f "tokens=2 delims=:, " %%A in ('findstr /i /c:"sha" "%UPDATE_JSON%"') do if not defined LATEST_SHA set "LATEST_SHA=%%~A"
+del /q "%UPDATE_JSON%" >nul 2>nul
+if not defined LATEST_SHA (
+  echo Could not read the GitHub build identifier. Skipping update check.
+  exit /b 0
+)
+
+set "CURRENT_SHA="
+if exist "%ROOT%PLATWFC-BUILD.txt" set /p CURRENT_SHA=<"%ROOT%PLATWFC-BUILD.txt"
+if /i "%LATEST_SHA%"=="%CURRENT_SHA%" (
+  echo PLATWFC is up to date: %LATEST_SHA:~0,7%
+  exit /b 0
+)
+
+echo.
+echo  A NEW PLATWFC BUILD IS AVAILABLE!
+echo  Installed: %CURRENT_SHA%
+echo  Latest:    %LATEST_SHA:~0,7%
+echo.
+choice /c YN /n /m "Download and install the update now? [Y/N] "
+if errorlevel 2 (
+  echo Update postponed. You can run UPDATE-PLATWFC.bat any time.
+  exit /b 0
+)
+
+call "%ROOT%UPDATE-PLATWFC.bat" --no-pause
+if errorlevel 1 (
+  echo Auto-update did not complete. The installed project was kept.
+  exit /b 0
+)
+echo Update installed. Continuing launcher startup...
+exit /b 0
