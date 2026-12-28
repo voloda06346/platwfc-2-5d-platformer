@@ -8,7 +8,7 @@ test("idle and airborne states do not retain grounded leg swing", () => {
   assert.equal(idle.runBlend, 0);
   assert.equal(airborne.runBlend, 0);
   assert.equal(idle.leftUpperLegX, 0);
-  assert.equal(airborne.rightUpperLegX, 0);
+  assert.equal(Math.abs(airborne.rightUpperLegX), 0);
   assert.equal(airborne.pelvisY, 0.88);
 });
 
