@@ -1,4 +1,4 @@
-const CACHE_NAME = "platwfc-full3d-v1";
+const CACHE_NAME = "platwfc-full3d-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,8 @@ const CORE_ASSETS = [
   "./src/audio.js",
   "./src/bots.js",
   "./src/multiplayer.js",
-  "./src/progress.js"
+  "./src/progress.js",
+  "./src/performance.js"
 ];
 
 self.addEventListener("install", event => {
