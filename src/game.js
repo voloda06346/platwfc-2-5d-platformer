@@ -2,11 +2,14 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { MultiplayerClient } from "./multiplayer.js";
 import { PLATWFCAudio } from "./audio.js";
 import { CompanionBots } from "./bots.js";
+import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
 const net = document.querySelector("#network-status");
 const scoreLabel = document.querySelector("#score");
+const progressStatus = document.querySelector("#progress-status");
+const progressStore = new ProgressStore();
 const nameInput = document.querySelector("#player-name");
 const applyNameButton = document.querySelector("#apply-name");
 const gameFrame = document.querySelector(".game-frame");
@@ -546,7 +549,7 @@ const player = {
   actionTimer: 0
 };
 let cameraYaw = 0;
-let score = 0;
+let score = progressStore.snapshot().coins;
 let jumpQueued = false;
 let actionQueued = null;
 const keys = new Set();
@@ -1139,10 +1142,11 @@ function updateCoins(elapsed, dt) {
     if (dx * dx + dz * dz < 0.8 && Math.abs(dy) < 1.25) {
       coin.collected = true;
       world.remove(coin.mesh);
-      score += 1;
+      score = progressStore.addCoin().coins;
     }
   }
   if (scoreLabel) scoreLabel.textContent = "COINS " + score;
+  if (progressStatus) progressStatus.textContent = "BEST " + progressStore.snapshot().bestCoins + " · BADGES " + progressStore.snapshot().achievements.length;
 }
 
 
