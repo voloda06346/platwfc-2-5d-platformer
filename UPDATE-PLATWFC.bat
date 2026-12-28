@@ -4,6 +4,7 @@ rem PLATWFC-UPDATER-V2: staged download, local backup, rollback and self-update.
 title PLATWFC - Automatic Updater
 
 rem Run the real updater from TEMP so UPDATE-PLATWFC.bat can update itself.
+if /i "%~1"=="--no-pause" set "PLATWFC_NO_PAUSE=1"
 if /i "%~1"=="--worker" goto :worker
 
 set "ROOT=%~dp0"
@@ -29,6 +30,9 @@ if not "%ROOT:~-1%"=="\" set "ROOT=%ROOT%\"
 
 set "WORK=%TEMP%\PLATWFC-update-%RANDOM%-%RANDOM%"
 set "ZIP=%WORK%\project.zip"
+set "LATEST_JSON=%WORK%\latest.json"
+set "LATEST_SHA="
+set "ZIP_URL="
 set "EXTRACT=%WORK%\extract"
 set "SOURCE="
 set "BACKUP="
@@ -78,8 +82,21 @@ if not exist "%WORK%" (
   goto :failed
 )
 
-echo [1/6] Downloading the latest PLATWFC version from GitHub...
-curl.exe --fail --location --silent --show-error --retry 4 --retry-delay 2 --connect-timeout 20 --max-time 300 -H "User-Agent: PLATWFC-Updater" "https://codeload.github.com/voloda06346/platwfc-2-5d-platformer/zip/refs/heads/main" --output "%ZIP%"
+echo [1/6] Checking the latest GitHub build...
+curl.exe --fail --location --silent --show-error --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 45 -H "User-Agent: PLATWFC-Updater" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/voloda06346/platwfc-2-5d-platformer/commits/main" --output "%LATEST_JSON%"
+if errorlevel 1 (
+  echo ERROR: Could not read the latest GitHub commit.
+  goto :failed
+)
+for /f "tokens=2 delims=:, " %%A in ('findstr /i /c:"sha" "%LATEST_JSON%"') do if not defined LATEST_SHA set "LATEST_SHA=%%~A"
+if not defined LATEST_SHA (
+  echo ERROR: GitHub did not return a valid commit identifier.
+  goto :failed
+)
+set "ZIP_URL=https://codeload.github.com/voloda06346/platwfc-2-5d-platformer/zip/%LATEST_SHA%"
+echo Latest build: %LATEST_SHA%
+echo Downloading that exact build from GitHub...
+curl.exe --fail --location --silent --show-error --retry 4 --retry-delay 2 --connect-timeout 20 --max-time 300 -H "User-Agent: PLATWFC-Updater" "%ZIP_URL%" --output "%ZIP%"
 if errorlevel 1 (
   echo ERROR: GitHub download failed. Check the internet connection.
   goto :failed
@@ -115,6 +132,8 @@ if not defined SOURCE (
 if not exist "%SOURCE%\index.html" goto :invalid_archive
 if not exist "%SOURCE%\src\game.js" goto :invalid_archive
 if not exist "%SOURCE%\src\animation.js" goto :invalid_archive
+if not exist "%SOURCE%\src\progress.js" goto :invalid_archive
+if not exist "%SOURCE%\src\performance.js" goto :invalid_archive
 if not exist "%SOURCE%\src\bots.js" goto :invalid_archive
 if not exist "%SOURCE%\server\server.js" goto :invalid_archive
 if not exist "%SOURCE%\server\package.json" goto :invalid_archive
@@ -181,6 +200,11 @@ popd
 set "SERVER_PUSHED="
 
 echo [6/6] Finalizing the update...
+>"%ROOT%PLATWFC-BUILD.txt" echo %LATEST_SHA%
+if errorlevel 1 (
+  echo ERROR: Could not save the installed build identifier.
+  goto :failed
+)
 set "ROLLBACK_NEEDED="
 rmdir /s /q "%WORK%" >nul 2>nul
 echo.
@@ -195,7 +219,7 @@ echo.
 echo Start the game with START-PLATWFC.bat.
 echo Open http://localhost:8080/ and press Ctrl+F5.
 echo.
-pause
+if not defined PLATWFC_NO_PAUSE pause
 exit /b 0
 
 :validation_skipped
@@ -212,6 +236,11 @@ if defined SERVER_PUSHED (
 goto :success_without_tests
 
 :success_without_tests
+>"%ROOT%PLATWFC-BUILD.txt" echo %LATEST_SHA%
+if errorlevel 1 (
+  echo ERROR: Could not save the installed build identifier.
+  goto :failed
+)
 set "ROLLBACK_NEEDED="
 rmdir /s /q "%WORK%" >nul 2>nul
 echo.
@@ -223,7 +252,7 @@ echo Backup: "%BACKUP%"
 echo Node.js validation was skipped; install Node.js 20+ to run the server.
 echo The updater has updated itself. Start with START-PLATWFC.bat.
 echo.
-pause
+if not defined PLATWFC_NO_PAUSE pause
 exit /b 0
 
 :invalid_archive
@@ -247,7 +276,7 @@ echo UPDATE FAILED. Read the error above.
 if defined BACKUP echo Your pre-update backup is kept at: "%BACKUP%"
 echo Local settings and DLC were excluded from replacement.
 echo.
-pause
+if not defined PLATWFC_NO_PAUSE pause
 exit /b 1
 
 :restore_backup
