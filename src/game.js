@@ -4,6 +4,7 @@ import { PLATWFCAudio } from "./audio.js";
 import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 import { AdaptiveQualityController } from "./performance.js";
+import { createRunPose } from "./animation.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -364,19 +365,21 @@ function makeAvatar(color = 0xf2a84b, remote = false, name = "Player") {
 
   const leftUpperLeg = makeBone(pelvis, -0.19, -0.06, 0);
   const leftLowerLeg = makeBone(leftUpperLeg, 0, -0.4, 0);
+  const leftFoot = makeBone(leftLowerLeg, 0, -0.34, 0);
   const rightUpperLeg = makeBone(pelvis, 0.19, -0.06, 0);
   const rightLowerLeg = makeBone(rightUpperLeg, 0, -0.4, 0);
+  const rightFoot = makeBone(rightLowerLeg, 0, -0.34, 0);
   addLimbSegment(leftUpperLeg, 0.145, 0.34, pants);
   addLimbSegment(leftLowerLeg, 0.115, 0.32, pants);
   addLimbSegment(rightUpperLeg, 0.145, 0.34, pants);
   addLimbSegment(rightLowerLeg, 0.115, 0.32, pants);
 
-  for (const leg of [leftLowerLeg, rightLowerLeg]) {
+  for (const foot of [leftFoot, rightFoot]) {
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), shoeMat);
     shoe.scale.set(1, 0.68, 1.42);
-    shoe.position.set(0, -0.34, -0.07);
+    shoe.position.set(0, 0, -0.07);
     shoe.castShadow = true;
-    leg.add(shoe);
+    foot.add(shoe);
   }
 
   const nameTag = createNameTag(name);
@@ -386,7 +389,8 @@ function makeAvatar(color = 0xf2a84b, remote = false, name = "Player") {
   root.userData.rig = {
     pelvis, spine, chest, head,
     leftUpperArm, leftLowerArm, rightUpperArm, rightLowerArm,
-    leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg,
+    leftUpperLeg, leftLowerLeg, leftFoot,
+    rightUpperLeg, rightLowerLeg, rightFoot,
     phase: Math.random() * Math.PI * 2,
     wasGrounded: true,
     landingSquash: 0,
@@ -398,30 +402,23 @@ function makeAvatar(color = 0xf2a84b, remote = false, name = "Player") {
 function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
   const rig = avatar.userData.rig;
   const safeSpeed = Math.max(0, Number(speed) || 0);
-  rig.phase += dt * (5.8 + Math.min(safeSpeed, 11) * 1.22);
+  const locomotionAllowed = grounded && ["idle", "run", "sprint", "none"].includes(action);
+  const gaitSpeed = locomotionAllowed ? safeSpeed : 0;
+  const gaitBlend = locomotionAllowed ? THREE.MathUtils.clamp(gaitSpeed / 6.3, 0, 1) : 0;
 
-  const runBlend = THREE.MathUtils.clamp(safeSpeed / 6.3, 0, 1);
-  const sprintBlend = THREE.MathUtils.clamp((safeSpeed - 5.2) / 4.2, 0, 1);
-  const swing = Math.sin(rig.phase) * (0.92 * runBlend);
-  const leftKnee = Math.max(0, Math.sin(rig.phase + 0.22)) * 1.08 * runBlend;
-  const rightKnee = Math.max(0, Math.sin(rig.phase + Math.PI + 0.22)) * 1.08 * runBlend;
-
+  // Step frequency follows travel speed, while the pose itself is generated
+  // from a stable phase so feet, knees and opposite arms remain coordinated.
+  rig.phase += dt * (4.2 + Math.min(gaitSpeed, 11) * 1.28) * Math.max(gaitBlend, 0.035);
+  const gait = createRunPose(gaitSpeed, rig.phase, locomotionAllowed);
   const pose = {
-    pelvisY: 0.88 + (grounded && runBlend > 0.05 ? Math.abs(Math.sin(rig.phase * 2)) * 0.055 : 0),
-    spineX: -0.035 - 0.17 * sprintBlend,
-    chestX: Math.sin(elapsed * 2.5) * 0.022,
-    headX: 0,
-    headZ: Math.sin(rig.phase * 0.5) * 0.025 * runBlend,
-    leftUpperLegX: swing,
-    rightUpperLegX: -swing,
-    leftLowerLegX: -leftKnee,
-    rightLowerLegX: -rightKnee,
-    leftUpperArmX: -swing * 0.78 - 0.06,
-    rightUpperArmX: swing * 0.78 - 0.06,
-    leftLowerArmX: -0.18,
-    rightLowerArmX: -0.18,
-    leftUpperArmZ: -0.045,
-    rightUpperArmZ: 0.045
+    ...gait,
+    pelvisY: locomotionAllowed ? gait.pelvisY : 0.88,
+    pelvisYRotation: locomotionAllowed ? gait.pelvisYRotation : 0,
+    pelvisZRotation: locomotionAllowed ? gait.pelvisZRotation : 0,
+    spineYRotation: locomotionAllowed ? gait.spineYRotation : 0,
+    spineZRotation: locomotionAllowed ? gait.spineZRotation : 0,
+    chestYRotation: locomotionAllowed ? gait.chestYRotation : 0,
+    chestZRotation: locomotionAllowed ? gait.chestZRotation : 0
   };
 
   if (!grounded && (action === "jump" || action === "none" || action === "idle" || action === "sprint" || action === "run")) {
@@ -436,6 +433,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     pose.rightUpperLegX = -0.46;
     pose.leftLowerLegX = 0.72;
     pose.rightLowerLegX = 0.72;
+    pose.leftFootX = -0.12;
+    pose.rightFootX = -0.12;
   }
 
   if (action === "longJump") {
@@ -449,6 +448,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     pose.rightUpperLegX = -0.38;
     pose.leftLowerLegX = 0.58;
     pose.rightLowerLegX = 0.58;
+    pose.leftFootX = 0.16;
+    pose.rightFootX = 0.16;
   } else if (action === "dive") {
     pose.spineX = -0.76;
     pose.chestX = -0.2;
@@ -458,6 +459,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     pose.rightUpperArmZ = 0.24;
     pose.leftUpperLegX = 0.62;
     pose.rightUpperLegX = 0.62;
+    pose.leftFootX = 0.2;
+    pose.rightFootX = 0.2;
   } else if (action === "groundPound") {
     pose.spineX = 0.4;
     pose.leftUpperArmX = -2.35;
@@ -466,6 +469,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     pose.rightUpperLegX = -0.5;
     pose.leftLowerLegX = 0.86;
     pose.rightLowerLegX = 0.86;
+    pose.leftFootX = -0.2;
+    pose.rightFootX = -0.2;
   } else if (action === "roll") {
     pose.spineX = -0.92;
     pose.chestX = -0.22;
@@ -473,14 +478,23 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     pose.rightUpperArmX = -1.45;
     pose.leftUpperLegX = 0.82;
     pose.rightUpperLegX = -0.82;
+    pose.leftFootX = -0.1;
+    pose.rightFootX = -0.1;
   }
 
-  // Damped joint motion prevents hard pose snapping between animation states.
+  // Damped joint motion prevents snapping when accelerating, braking or landing.
   const blend = 1 - Math.exp(-17 * dt);
   rig.pelvis.position.y += (pose.pelvisY - rig.pelvis.position.y) * blend;
+  rig.pelvis.rotation.y += (pose.pelvisYRotation - rig.pelvis.rotation.y) * blend;
+  rig.pelvis.rotation.z += (pose.pelvisZRotation - rig.pelvis.rotation.z) * blend;
   rig.spine.rotation.x += (pose.spineX - rig.spine.rotation.x) * blend;
+  rig.spine.rotation.y += (pose.spineYRotation - rig.spine.rotation.y) * blend;
+  rig.spine.rotation.z += (pose.spineZRotation - rig.spine.rotation.z) * blend;
   rig.chest.rotation.x += (pose.chestX - rig.chest.rotation.x) * blend;
+  rig.chest.rotation.y += (pose.chestYRotation - rig.chest.rotation.y) * blend;
+  rig.chest.rotation.z += (pose.chestZRotation - rig.chest.rotation.z) * blend;
   rig.head.rotation.x += (pose.headX - rig.head.rotation.x) * blend;
+  rig.head.rotation.y += (pose.headY - rig.head.rotation.y) * blend;
   rig.head.rotation.z += (pose.headZ - rig.head.rotation.z) * blend;
 
   const jointTargets = [
@@ -488,6 +502,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
     [rig.rightUpperLeg, "x", pose.rightUpperLegX],
     [rig.leftLowerLeg, "x", pose.leftLowerLegX],
     [rig.rightLowerLeg, "x", pose.rightLowerLegX],
+    [rig.leftFoot, "x", pose.leftFootX],
+    [rig.rightFoot, "x", pose.rightFootX],
     [rig.leftUpperArm, "x", pose.leftUpperArmX],
     [rig.rightUpperArm, "x", pose.rightUpperArmX],
     [rig.leftLowerArm, "x", pose.leftLowerArmX],
