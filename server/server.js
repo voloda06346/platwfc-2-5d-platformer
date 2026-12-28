@@ -20,6 +20,7 @@ const PUBLIC_FILES = new Set([
   "/sw.js",
   "/style.css",
   "/src/game.js",
+  "/src/progress.js",
   "/src/multiplayer.js",
   "/src/audio.js",
   "/src/bots.js"
