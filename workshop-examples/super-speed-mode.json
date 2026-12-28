@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "super-speed-mode",
+  "name": "SUPER SPEED MODE",
+  "author": "PLATWFC Team",
+  "version": "1.0.0",
+  "description": "Суперскорость: 2.2× обычный бег, 2.6× спринт и 1.9× ускорение.",
+  "type": "movement",
+  "speedMultiplier": 2.2,
+  "sprintMultiplier": 2.6,
+  "accelerationMultiplier": 1.9
+}
