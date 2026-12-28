@@ -17,6 +17,7 @@ const clients = new Map();
 
 const PUBLIC_FILES = new Set([
   "/index.html",
+  "/sw.js",
   "/style.css",
   "/src/game.js",
   "/src/multiplayer.js",
