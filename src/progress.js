@@ -6,10 +6,18 @@ const DEFAULT_DATA = Object.freeze({
 });
 
 export class ProgressStore extends EventTarget {
-  constructor(storage = globalThis.localStorage) {
+  constructor(storage) {
     super();
-    this.storage = storage;
+    this.storage = storage === undefined ? this.getStorage() : storage;
     this.data = this.load();
+  }
+
+  getStorage() {
+    try {
+      return globalThis.localStorage;
+    } catch {
+      return null;
+    }
   }
 
   load() {
