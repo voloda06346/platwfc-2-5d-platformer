@@ -239,11 +239,7 @@ if defined SERVER_PUSHED (
 if defined ROLLBACK_NEEDED (
   echo.
   echo Restoring the previous project files from the backup...
-  if defined BACKUP if exist "%BACKUP%" (
-    robocopy "%BACKUP%" "%ROOT%" /E /R:2 /W:1 /COPY:DAT /DCOPY:DAT /FFT /NP /TEE /XD "%ROOT%.git" "%ROOT%node_modules" "%ROOT%server\node_modules" "%ROOT%dlc-workshop" "%ROOT%logs" "%ROOT%backups" /XF ".env"
-    set "RESTORE_EXIT=%ERRORLEVEL%"
-    if %RESTORE_EXIT% GEQ 8 echo WARNING: Backup restoration reported an error. Keep the backup folder.
-  )
+  call :restore_backup
 )
 if defined WORK rmdir /s /q "%WORK%" >nul 2>nul
 echo.
@@ -253,3 +249,11 @@ echo Local settings and DLC were excluded from replacement.
 echo.
 pause
 exit /b 1
+
+:restore_backup
+if not defined BACKUP exit /b 0
+if not exist "%BACKUP%" exit /b 0
+robocopy "%BACKUP%" "%ROOT%" /E /R:2 /W:1 /COPY:DAT /DCOPY:DAT /FFT /NP /TEE /XD "%ROOT%.git" "%ROOT%node_modules" "%ROOT%server\node_modules" "%ROOT%dlc-workshop" "%ROOT%logs" "%ROOT%backups" /XF ".env"
+set "RESTORE_EXIT=%ERRORLEVEL%"
+if %RESTORE_EXIT% GEQ 8 echo WARNING: Backup restoration reported an error. Keep the backup folder.
+exit /b 0
