@@ -408,7 +408,8 @@ function animateAvatar(avatar, dt, elapsed, speed, grounded, action = "idle") {
 
   // Step frequency follows travel speed, while the pose itself is generated
   // from a stable phase so feet, knees and opposite arms remain coordinated.
-  rig.phase += dt * (4.2 + Math.min(gaitSpeed, 11) * 1.28) * Math.max(gaitBlend, 0.035);
+  const boostedCadence = Math.max(0, Math.min(gaitSpeed - 11, 15)) * 0.58;
+  rig.phase += dt * (4.2 + Math.min(gaitSpeed, 11) * 1.28 + boostedCadence) * Math.max(gaitBlend, 0.035);
   const gait = createRunPose(gaitSpeed, rig.phase, locomotionAllowed);
   const pose = {
     ...gait,
