@@ -3,6 +3,7 @@ import { MultiplayerClient } from "./multiplayer.js";
 import { PLATWFCAudio } from "./audio.js";
 import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
+import { AdaptiveQualityController } from "./performance.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -23,6 +24,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
+
+const adaptiveQuality = new AdaptiveQualityController(scale => {
+  const rect = canvas.getBoundingClientRect();
+  renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * scale, 2));
+  renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
+});
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ac9e8);
@@ -1478,6 +1485,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   const elapsed = clock.elapsedTime;
+  adaptiveQuality.sample(dt);
   pollGamepad(dt);
   updatePlayer(dt, elapsed);
   updateRemotes(dt, elapsed);
