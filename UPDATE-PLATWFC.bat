@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem PLATWFC-UPDATER-V2: staged download, local backup, rollback and self-update.
+rem PLATWFC-UPDATER-V3: relative-path ZIP extraction, backup, rollback and self-update.
 title PLATWFC - Automatic Updater
 
 rem Run the real updater from TEMP so UPDATE-PLATWFC.bat can update itself.
@@ -65,9 +65,16 @@ if errorlevel 1 (
   echo with curl, or restore the updater after installing curl.
   goto :failed
 )
-where tar.exe >nul 2>nul
-if errorlevel 1 (
-  echo ERROR: tar.exe is required to verify and extract the GitHub ZIP.
+rem Prefer the Windows inbox tar.exe. A Git/MSYS tar may parse C:\ paths
+rem as remote-host syntax, so the archive itself is passed by relative path.
+set "TAR_EXE="
+if exist "%SystemRoot%\System32\tar.exe" set "TAR_EXE=%SystemRoot%\System32\tar.exe"
+if not defined TAR_EXE (
+  for /f "delims=" %%T in ('where tar.exe 2^>nul') do if not defined TAR_EXE set "TAR_EXE=%%~fT"
+)
+if not defined TAR_EXE (
+  echo ERROR: No compatible tar.exe was found.
+  echo Windows 10/11 normally includes tar.exe in System32.
   goto :failed
 )
 where robocopy.exe >nul 2>nul
@@ -111,17 +118,31 @@ for %%Z in ("%ZIP%") do if %%~zZ LSS 4096 (
 )
 
 echo [2/6] Verifying and extracting the archive...
-tar.exe -tf "%ZIP%" > "%WORK%\archive-list.txt"
+rem Use relative archive and extraction paths to avoid tar's "host:file"
+rem interpretation of Windows drive letters such as C:\.
+pushd "%WORK%"
 if errorlevel 1 (
-  echo ERROR: The archive is damaged or is not a valid ZIP file.
+  echo ERROR: Could not enter the temporary update folder.
   goto :failed
 )
-mkdir "%EXTRACT%" >nul 2>nul
-tar.exe -xf "%ZIP%" -C "%EXTRACT%"
-if errorlevel 1 (
-  echo ERROR: Could not extract the GitHub archive.
+"%TAR_EXE%" -tf "project.zip" > "archive-list.txt" 2> "archive-check-error.txt"
+set "ARCHIVE_CHECK_EXIT=%ERRORLEVEL%"
+if not "%ARCHIVE_CHECK_EXIT%"=="0" (
+  echo ERROR: The ZIP could not be inspected by the selected tar.exe.
+  if exist "archive-check-error.txt" type "archive-check-error.txt"
+  popd
   goto :failed
 )
+mkdir "extract" >nul 2>nul
+"%TAR_EXE%" -xf "project.zip" -C "extract" 2> "archive-extract-error.txt"
+set "ARCHIVE_EXTRACT_EXIT=%ERRORLEVEL%"
+if not "%ARCHIVE_EXTRACT_EXIT%"=="0" (
+  echo ERROR: The ZIP was listed, but tar.exe could not extract it.
+  if exist "archive-extract-error.txt" type "archive-extract-error.txt"
+  popd
+  goto :failed
+)
+popd
 
 for /d %%D in ("%EXTRACT%\*") do if not defined SOURCE set "SOURCE=%%~fD"
 if not defined SOURCE (
@@ -137,6 +158,7 @@ if not exist "%SOURCE%\src\progress.js" goto :invalid_archive
 if not exist "%SOURCE%\src\performance.js" goto :invalid_archive
 if not exist "%SOURCE%\src\bots.js" goto :invalid_archive
 if not exist "%SOURCE%\server\server.js" goto :invalid_archive
+if not exist "%SOURCE%\server\addons.js" goto :invalid_archive
 if not exist "%SOURCE%\server\package.json" goto :invalid_archive
 if not exist "%SOURCE%\UPDATE-PLATWFC.bat" goto :invalid_archive
 findstr /C:"three.module.js" "%SOURCE%\src\game.js" >nul
