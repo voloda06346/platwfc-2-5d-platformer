@@ -5,7 +5,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * Angles are radians and are deliberately independent of Three.js.
  */
 export function createRunPose(speed, phase, grounded = true) {
-  const safeSpeed = Number.isFinite(speed) ? clamp(speed, 0, 14) : 0;
+  const safeSpeed = Number.isFinite(speed) ? clamp(speed, 0, 26) : 0;
   const safePhase = Number.isFinite(phase) ? phase : 0;
   const runBlend = grounded ? clamp(safeSpeed / 6.3, 0, 1) : 0;
   const sprintBlend = grounded ? clamp((safeSpeed - 5.2) / 4.2, 0, 1) : 0;
