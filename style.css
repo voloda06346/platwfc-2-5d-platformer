@@ -157,3 +157,6 @@ footer{display:flex;justify-content:space-between;gap:12px;padding:22px 2px 0;co
 /* Saved progress HUD */
 .hud #progress-status{color:#baf5d1;font-size:9px}
 @media(max-width:520px){.hud #progress-status{display:none}}
+
+.hud #progress-status.achievement-unlocked{color:#ffe28c;text-shadow:0 0 12px #ffd15c99;animation:badge-pop .32s ease-out}
+@keyframes badge-pop{0%{transform:scale(.82)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
