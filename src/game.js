@@ -1468,6 +1468,12 @@ checkDataButton?.addEventListener("click", async () => {
 
 refreshWorkshop();
 
+if ("serviceWorker" in navigator && (location.protocol === "https:" || isLocalHost)) {
+  navigator.serviceWorker.register("./sw.js").catch(error => {
+    console.info("PLATWFC offline cache is unavailable:", error.message);
+  });
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
