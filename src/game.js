@@ -550,6 +550,21 @@ const player = {
 };
 let cameraYaw = 0;
 let score = progressStore.snapshot().coins;
+progressStore.addEventListener("progress", event => {
+  const unlocked = event.detail.unlocked || [];
+  if (!unlocked.length || !progressStatus) return;
+  const names = unlocked.map(id => ACHIEVEMENT_LABELS[id]).filter(Boolean);
+  if (names.length) {
+    progressStatus.textContent = "★ " + names.join(" · ");
+    progressStatus.classList.add("achievement-unlocked");
+    clearTimeout(progressStatus._achievementTimer);
+    progressStatus._achievementTimer = setTimeout(() => {
+      progressStatus.classList.remove("achievement-unlocked");
+      progressStatus.textContent = "BEST " + progressStore.snapshot().bestCoins +
+        " · BADGES " + progressStore.snapshot().achievements.length;
+    }, 3200);
+  }
+});
 let jumpQueued = false;
 let actionQueued = null;
 const keys = new Set();
