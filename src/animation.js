@@ -41,8 +41,8 @@ export function createRunPose(speed, phase, grounded = true) {
     chestYRotation: -shoulderCounter * 0.48,
     chestZRotation: -hipSway * 0.36,
 
-    leftUpperLegX: leftStride * stridePower * runBlend,
-    rightUpperLegX: rightStride * stridePower * runBlend,
+    leftUpperLegX: leftStride * stridePower * runBlend || 0,
+    rightUpperLegX: rightStride * stridePower * runBlend || 0,
     leftLowerLegX: -leftKneeLift * runBlend + Math.max(0, -leftStride) * 0.1 * runBlend,
     rightLowerLegX: -rightKneeLift * runBlend + Math.max(0, -rightStride) * 0.1 * runBlend,
 
