@@ -7,12 +7,15 @@ export class MultiplayerClient extends EventTarget {
     this.joined = false;
     this.peers = new Map();
     this.lastSent = 0;
+    this.keepaliveTimer = null;
   }
 
   connect(url, { name = "Player", room = "lobby" } = {}) {
     if (!url) return;
     if (this.socket && this.socket.readyState < WebSocket.CLOSING) this.socket.close();
     this.joined = false;
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
     this.dispatchEvent(new Event("connecting"));
 
     try {
@@ -21,6 +24,9 @@ export class MultiplayerClient extends EventTarget {
       socket.addEventListener("open", () => {
         if (this.socket !== socket) return;
         this.connected = true;
+        this.keepaliveTimer = setInterval(() => {
+          if (this.socket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "ping" }));
+        }, 25000);
         socket.send(JSON.stringify({
           type: "join",
           name: String(name).replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 16) || "Player",
@@ -34,6 +40,8 @@ export class MultiplayerClient extends EventTarget {
         if (this.socket !== socket) return;
         this.connected = false;
         this.joined = false;
+        if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+        this.keepaliveTimer = null;
         this.peers.clear();
         this.dispatchEvent(new Event("disconnected"));
         this.dispatchEvent(new Event("players-changed"));
@@ -106,6 +114,8 @@ export class MultiplayerClient extends EventTarget {
   }
 
   disconnect() {
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
     if (this.socket) this.socket.close();
     this.socket = null;
     this.connected = false;

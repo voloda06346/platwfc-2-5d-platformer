@@ -147,6 +147,6 @@ The browser client can stay on GitHub Pages while multiplayer runs on a separate
 4. The client uses `wss://platwfc-cloud.onrender.com/ws` by default on GitHub Pages. If Render assigns a different service URL, update `src/cloud-config.js` with that exact WSS address.
 5. GitHub Pages continues to publish the static game client; the cloud server handles online rooms and player state.
 
-The free Render service can sleep after 15 minutes without inbound traffic. The first connection after sleep can take about a minute. It is suitable for testing and hobby sessions, not guaranteed always-on production hosting. Active WebSocket traffic keeps it awake. Cloud Workshop uploads use the service's temporary filesystem and should not be treated as permanent storage. See the [Render free service limits](https://render.com/docs/free) and [WebSocket documentation](https://render.com/docs/websocket).
+The free Render service can sleep after 15 minutes without inbound traffic. The first connection after sleep can take about a minute. It is suitable for testing and hobby sessions, not guaranteed always-on production hosting. Active WebSocket traffic keeps it awake. Cloud Workshop uploads use the service's temporary filesystem and should not be treated as permanent storage. The client sends an application-level keepalive every 25 seconds while connected. See the [Render free service limits](https://render.com/docs/free) and [WebSocket documentation](https://render.com/docs/websocket).
 
 Cloud endpoint health check: `https://platwfc-cloud.onrender.com/health`.

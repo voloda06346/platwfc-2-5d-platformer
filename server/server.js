@@ -31,6 +31,7 @@ const PUBLIC_FILES = new Set([
   "/src/progress.js",
   "/src/performance.js",
   "/src/animation.js",
+  "/src/cloud-config.js",
   "/src/multiplayer.js",
   "/src/audio.js",
   "/src/bots.js"
@@ -241,6 +242,11 @@ wss.on("connection", socket => {
   socket.on("message", raw => {
     const message = parseMessage(raw);
     if (!message || typeof message.type !== "string") return;
+
+    if (message.type === "ping") {
+      send(socket, { type: "pong", timestamp: Date.now() });
+      return;
+    }
 
     if (message.type === "join") {
       client.name = cleanName(message.name);

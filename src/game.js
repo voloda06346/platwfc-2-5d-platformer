@@ -5,7 +5,7 @@ import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 import { AdaptiveQualityController } from "./performance.js";
 import { createRunPose } from "./animation.js";
-import { PLATWFC_CLOUD_WS_URL } from "./cloud-config.js";
+import { PLATWFC_CLOUD_WS_URL, PLATWFC_CLOUD_HTTP_URL } from "./cloud-config.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -648,6 +648,8 @@ updateTwinSlopButton();
 const isLocalHost = ["localhost", "127.0.0.1"].includes(location.hostname);
 const localSocketUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
 const serverUrl = params.get("server") || (isLocalHost ? localSocketUrl : PLATWFC_CLOUD_WS_URL);
+const workshopApiUrl = isLocalHost ? "/api/workshop" : `${PLATWFC_CLOUD_HTTP_URL}/api/workshop`;
+const hasWorkshopServer = isLocalHost || Boolean(PLATWFC_CLOUD_HTTP_URL);
 
 function connectPlayer() {
   if (!serverUrl) {
@@ -1368,18 +1370,18 @@ function renderWorkshop() {
     }
   }
 
-  if (starterButton) starterButton.disabled = !isLocalHost;
+  if (starterButton) starterButton.disabled = !hasWorkshopServer;
 }
 
 async function refreshWorkshop() {
-  if (!isLocalHost && !PLATWFC_CLOUD_WS_URL) {
+  if (!hasWorkshopServer) {
     showWorkshopMessage("Укажи адрес PLATWFC Cloud для онлайн-мастерской.", true);
     installedAddons = [];
     renderWorkshop();
     return;
   }
   try {
-    const response = await fetch("/api/workshop", { cache: "no-store" });
+    const response = await fetch(workshopApiUrl, { cache: "no-store" });
     if (!response.ok) throw new Error("Workshop API is unavailable");
     const data = await response.json();
     installedAddons = Array.isArray(data.addons) ? data.addons : [];
@@ -1393,12 +1395,12 @@ async function refreshWorkshop() {
 }
 
 async function installAddon(addon) {
-  if (!isLocalHost) {
-    showWorkshopMessage("Установка DLC доступна в локальной версии игры.", true);
+  if (!hasWorkshopServer) {
+    showWorkshopMessage("Сначала настрой сервер PLATWFC Cloud.", true);
     return;
   }
   try {
-    const response = await fetch("/api/workshop", {
+    const response = await fetch(workshopApiUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(addon)
@@ -1424,7 +1426,7 @@ async function importAddonFile(file) {
   }
   try {
     const addon = JSON.parse(await file.text());
-    const response = await fetch("/api/workshop", {
+    const response = await fetch(workshopApiUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(addon)
@@ -1461,8 +1463,8 @@ addEventListener("keydown", event => {
 });
 
 workshopImportButton?.addEventListener("click", () => {
-  if (!isLocalHost) {
-    showWorkshopMessage("Сначала запусти игру через START-PLATWFC.bat.", true);
+  if (!hasWorkshopServer) {
+    showWorkshopMessage("Сначала настрой сервер PLATWFC Cloud.", true);
     return;
   }
   workshopFileInput?.click();
@@ -1502,7 +1504,7 @@ checkDataButton?.addEventListener("click", async () => {
       const response = await fetch(file, { method: "HEAD", cache: "no-store" });
       return response.ok;
     }));
-    const workshopResponse = await fetch("/api/workshop", { cache: "no-store" });
+    const workshopResponse = await fetch(workshopApiUrl, { cache: "no-store" });
     const ok = results.every(Boolean) && workshopResponse.ok;
     dataStatus.textContent = ok
       ? "Все игровые файлы доступны. DLC-папка готова."
