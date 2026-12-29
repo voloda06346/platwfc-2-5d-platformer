@@ -1463,7 +1463,7 @@ function normalizeLocalAddon(input) {
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) throw new Error("id: нужны 2–40 латинских букв, цифр или дефисов.");
   const type = String(input.type || "");
   if (!["level", "cosmetic", "music", "movement"].includes(type)) throw new Error("Неизвестный тип дополнения.");
-  const safeText = (value, fallback, max) => String(value ?? fallback).replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, max) || fallback;
+  const safeText = (value, fallback, max) => String(value ?? fallback).replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, max) || fallback;
   const addon = { schema: 1, id, type, name: safeText(input.name, "Untitled add-on", 48), author: safeText(input.author, "Community", 32), version: safeText(input.version, "1.0.0", 16), description: safeText(input.description, "Community add-on for PLATWFC.", 180) };
   if (type === "level") {
     if (!Array.isArray(input.platforms) || input.platforms.length < 1 || input.platforms.length > 24) throw new Error("Уровень должен содержать от 1 до 24 платформ.");
