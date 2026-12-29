@@ -16,6 +16,7 @@
         <button id="twinslop-toggle" class="menu-button twin-button" type="button" aria-pressed="true">♫ TWIN SLOP: ВКЛ</button>
         <button id="bots-toggle" class="menu-button bots-button" type="button" aria-pressed="true">🤖 БОТЫ: ВКЛ</button>
         <button id="cursor-toggle" class="menu-button cursor-button" type="button" aria-pressed="true">◎ CURSOR: ВКЛ</button>
+        <button id="online-open" class="menu-button online-button" type="button">⌁ P2P ONLINE</button>
         <button id="workshop-open" class="menu-button workshop-button" type="button">✦ WORKSHOP</button>
         <div class="status"><i></i><span id="network-status">CONNECTING</span></div>
       </nav>
@@ -137,6 +138,47 @@
         <p>Поддерживаются типы <code>level</code>, <code>cosmetic</code>, <code>music</code> и <code>movement</code>. Моды движения используют только ограниченные числовые параметры; скрипты и исполняемый код в DLC не принимаются.</p>
       </details>
       <div class="workshop-foot">Локальная мастерская доступна при запуске через START-PLATWFC.bat. Пакеты сохраняются только на этом компьютере.</div>
+    </div>
+  </section>
+
+
+  <section id="online-modal" class="modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="online-title">
+    <div class="modal-backdrop" id="online-backdrop"></div>
+    <div class="online-panel">
+      <div class="workshop-head">
+        <div>
+          <p class="eyebrow">SERVERLESS MULTIPLAYER</p>
+          <h2 id="online-title">⌁ P2P ONLINE</h2>
+          <p>Прямое соединение между двумя игроками. Никакого Render и игрового сервера.</p>
+        </div>
+        <button id="online-close" class="close-button" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <div id="online-status" class="online-status" role="status">ОФЛАЙН · СОЗДАЙ ПРИГЛАШЕНИЕ ИЛИ ПОДКЛЮЧИСЬ</div>
+      <div class="online-steps">
+        <section class="online-step">
+          <h3>1. СОЗДАТЬ КОМНАТУ</h3>
+          <p>Нажми кнопку, скопируй приглашение и отправь его другу.</p>
+          <button id="online-create-offer" class="starter-button" type="button">＋ СОЗДАТЬ ПРИГЛАШЕНИЕ</button>
+          <label for="online-offer-output">ТВОЙ КОД ПРИГЛАШЕНИЯ</label>
+          <textarea id="online-offer-output" rows="5" readonly placeholder="Здесь появится код приглашения…"></textarea>
+          <button id="online-copy-offer" class="small-action" type="button">КОПИРОВАТЬ ПРИГЛАШЕНИЕ</button>
+          <label for="online-answer-input">ОТВЕТ ДРУГА</label>
+          <textarea id="online-answer-input" rows="4" placeholder="Вставь сюда ответный код…"></textarea>
+          <button id="online-accept-answer" class="install-button" type="button">ПОДКЛЮЧИТЬ ДРУГА</button>
+        </section>
+        <section class="online-step">
+          <h3>2. ПОДКЛЮЧИТЬСЯ К ДРУГУ</h3>
+          <p>Вставь приглашение, которое прислал создатель комнаты.</p>
+          <label for="online-offer-input">ПРИГЛАШЕНИЕ ДРУГА</label>
+          <textarea id="online-offer-input" rows="5" placeholder="Вставь код приглашения…"></textarea>
+          <button id="online-create-answer" class="starter-button" type="button">СОЗДАТЬ ОТВЕТ</button>
+          <label for="online-answer-output">ТВОЙ ОТВЕТНЫЙ КОД</label>
+          <textarea id="online-answer-output" rows="5" readonly placeholder="Здесь появится ответный код…"></textarea>
+          <button id="online-copy-answer" class="small-action" type="button">КОПИРОВАТЬ ОТВЕТ</button>
+        </section>
+      </div>
+      <div class="online-note">Важно: коды содержат технические данные соединения — отправляй их только другу. Используется STUN; некоторые сети могут не поддерживать прямое соединение без TURN-сервера. Для первого запуска поддерживается один друг одновременно.</div>
+      <button id="online-disconnect" class="small-action" type="button">ОТКЛЮЧИТЬСЯ</button>
     </div>
   </section>
 
