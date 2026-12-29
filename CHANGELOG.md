@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Revolution Update 2.0
+- Added persistent graphics presets (Auto/Low/Medium/High), shadow and FPS display settings.
+- Added pause menu with keyboard shortcut, quick resume and route restart.
+- Added two glowing route checkpoints; falling now returns the player to the latest checkpoint.
+- Added a settings panel and expanded HUD feedback.
+
 ### Tests and reliability
 - Added progress-event coverage for achievement unlock notifications, duplicate unlock prevention, session resets, and the coin-count limit.
 - Added animation-cycle checks to verify finite pose values and safe airborne/invalid-speed behavior.
