@@ -759,7 +759,6 @@ if (applyNameButton) {
     if (nameInput) nameInput.value = localName;
     playerMesh.userData.nameTag.setName(localName);
     try { localStorage.setItem("platwfc-player-name", localName); } catch {}
-    connectPlayer();
   });
 }
 
@@ -1592,7 +1591,7 @@ musicButton?.addEventListener("click", async () => {
 checkDataButton?.addEventListener("click", async () => {
   checkDataButton.disabled = true;
   dataStatus.textContent = "Проверяем файлы игры…";
-  const files = ["/", "/style.css", "/src/game.js", "/src/audio.js", "/src/multiplayer.js", "/src/bots.js", "/legacy.html", "/legacy.js", "/legacy-bots.js"];
+  const files = ["./", "./style.css", "./src/game.js", "./src/audio.js", "./src/multiplayer.js", "./src/bots.js"];
   try {
     const results = await Promise.all(files.map(async file => {
       const response = await fetch(file, { method: "HEAD", cache: "no-store" });
