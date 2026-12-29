@@ -17,6 +17,8 @@
         <button id="bots-toggle" class="menu-button bots-button" type="button" aria-pressed="true">🤖 БОТЫ: ВКЛ</button>
         <button id="cursor-toggle" class="menu-button cursor-button" type="button" aria-pressed="true">◎ CURSOR: ВКЛ</button>
         <button id="online-open" class="menu-button online-button" type="button">⌁ P2P ONLINE</button>
+        <button id="settings-open" class="menu-button settings-button" type="button">⚙ SETTINGS</button>
+        <button id="pause-open" class="menu-button pause-button" type="button">Ⅱ PAUSE</button>
         <button id="workshop-open" class="menu-button workshop-button" type="button">✦ WORKSHOP</button>
         <div class="status"><i></i><span id="network-status">CONNECTING</span></div>
       </nav>
@@ -57,6 +59,8 @@
           <span id="coords">X 0 · Z 0</span>
           <span id="score">★ 0</span>
           <span id="progress-status" aria-live="polite">BEST 0 · BADGES 0</span>
+          <span id="checkpoint-status">CHECKPOINT 01</span>
+          <span id="fps-status" hidden>60 FPS</span>
         </div>
         <div class="hint">WASD / СТИК — ДВИЖЕНИЕ · SHIFT / RT — СПРИНТ · SPACE / A — ПРЫЖОК · МЫШЬ / ПРАВЫЙ СТИК — КУРСОР</div>
         <div class="touch-controls" aria-label="Сенсорное управление">
@@ -180,6 +184,21 @@
       <div class="online-note">Важно: коды содержат технические данные соединения — отправляй их только другу. Используется STUN; некоторые сети могут не поддерживать прямое соединение без TURN-сервера. Для первого запуска поддерживается один друг одновременно.</div>
       <button id="online-disconnect" class="small-action" type="button">ОТКЛЮЧИТЬСЯ</button>
     </div>
+  </section>
+
+
+  <section id="settings-modal" class="modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-backdrop" id="settings-backdrop"></div>
+    <div class="settings-panel">
+      <div class="workshop-head"><div><p class="eyebrow">PLATWFC SYSTEM</p><h2 id="settings-title">⚙ НАСТРОЙКИ</h2><p>Настройки сохраняются в этом браузере.</p></div><button id="settings-close" class="close-button" type="button" aria-label="Закрыть">×</button></div>
+      <label class="setting-row" for="quality-select"><span><strong>КАЧЕСТВО ГРАФИКИ</strong><small>Авто подстраивает разрешение под производительность.</small></span><select id="quality-select"><option value="auto">АВТО</option><option value="low">НИЗКОЕ</option><option value="medium">СРЕДНЕЕ</option><option value="high">ВЫСОКОЕ</option></select></label>
+      <label class="setting-row" for="shadows-toggle"><span><strong>ДИНАМИЧЕСКИЕ ТЕНИ</strong><small>Отключи для повышения FPS.</small></span><input id="shadows-toggle" type="checkbox"></label>
+      <label class="setting-row" for="fps-toggle"><span><strong>СЧЁТЧИК FPS</strong><small>Показывать текущую частоту кадров в игровом HUD.</small></span><input id="fps-toggle" type="checkbox"></label>
+      <p class="settings-note">Изменения применяются сразу. В режиме «АВТО» качество плавно регулируется во время игры.</p>
+    </div>
+  </section>
+  <section id="pause-modal" class="modal pause-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-backdrop" id="pause-backdrop"></div><div class="pause-panel"><p class="eyebrow">GAME PAUSED</p><h2 id="pause-title">ПАУЗА</h2><p>Мир остановлен. Можно спокойно настроить игру или продолжить маршрут.</p><button id="resume-game" class="starter-button" type="button">▶ ПРОДОЛЖИТЬ</button><button id="restart-game" class="install-button" type="button">↻ НАЧАТЬ СНАЧАЛА</button><button id="pause-settings" class="small-action" type="button">⚙ НАСТРОЙКИ</button></div>
   </section>
 
   <script type="module" src="./src/game.js"></script>
