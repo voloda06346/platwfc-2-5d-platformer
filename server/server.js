@@ -215,7 +215,7 @@ const http = createServer(async (req, res) => {
 const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: 2048 });
 
 function cleanName(value) {
-  return String(value ?? "Player").replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, 16) || "Player";
+  return String(value ?? "Player").replace(/[<>]/g, "").replace(/[\x00-\x1F]/g, "").trim().slice(0, 16) || "Player";
 }
 function validPosition(value) {
   return Number.isFinite(value) ? Math.max(-10000, Math.min(10000, value)) : 0;
