@@ -75,12 +75,12 @@ https://github.com/voloda06346/platwfc-2-5d-platformer
 
 ## PLATWFC Workshop и DLC
 
-При запуске Node.js-сервера автоматически создаётся папка `dlc-workshop` в корне проекта.
+В GitHub Pages мастерская работает полностью в браузере и хранит установленные пакеты в `localStorage` этого браузера.
 
 1. Нажми **✦ WORKSHOP** в игре.
 2. Установи один из рекомендуемых паков или нажми **УСТАНОВИТЬ STARTER PACK**.
 3. Свои дополнения можно импортировать кнопкой **ИМПОРТИРОВАТЬ JSON**.
-4. Также можно вручную скопировать корректный JSON-файл в `dlc-workshop` и нажать **ОБНОВИТЬ** в Workshop.
+4. Установленные дополнения сохраняются в текущем браузере. Экспорт и синхронизация между устройствами пока не реализованы.
 
 Поддерживаются безопасные типы дополнений:
 - `level` — новые платформы (до 24 платформ в одном паке);
@@ -95,9 +95,9 @@ https://github.com/voloda06346/platwfc-2-5d-platformer
 Готовый мод суперскорости: [скачать JSON](https://raw.githubusercontent.com/voloda06346/platwfc-2-5d-platformer/main/workshop-examples/super-speed-mode.json). Он задаёт 2.2× скорость обычного бега, 2.6× скорость спринта и 1.9× ускорение. Открой **WORKSHOP → ИМПОРТИРОВАТЬ JSON**, выбери файл и перезагрузи игру. Также мод доступен в рекомендуемых дополнениях Workshop. Чтобы отключить его, останови сервер, удали `dlc-workshop/super-speed-mode.json` и перезапусти игру.
 
 
-Для безопасности Workshop принимает только JSON-манифесты размером до 64 КБ. Исполняемые JavaScript-файлы и произвольный код не запускаются. Папка `dlc-workshop` хранит установленные паки локально; чтобы поделиться своим дополнением, отправь его JSON-файл другим игрокам.
+Для безопасности Workshop принимает только JSON-манифесты размером до 64 КБ. Исполняемые JavaScript-файлы и произвольный код не запускаются. Браузерное хранилище `localStorage` хранит установленные паки на текущем устройстве; чтобы поделиться дополнением, отправь его JSON-файл другому игроку.
 
-Мастерская доступна в локальной версии, запущенной через `START-PLATWFC.bat`. GitHub Pages сам по себе не может записывать DLC на диск твоего компьютера.
+GitHub Pages не записывает DLC в папку компьютера: пакеты хранятся в профиле браузера. Очистка данных сайта может удалить локальные установки.
 
 ## Мультиплеер
 
@@ -109,9 +109,25 @@ https://github.com/voloda06346/platwfc-2-5d-platformer
 
 Комнаты рассчитаны максимум на 16 игроков. Сейчас сервер передаёт позиции игроков; регистрация аккаунтов, хранение паролей и серверные ранги ещё не реализованы.
 
-## Публичный доступ
+## P2P Online без игрового сервера
 
-Локальная проверка на `localhost` не делает сервер доступным друзьям в интернете. Для этого нужен защищённый публичный WSS-адрес и безопасно настроенный туннель или домен. Не публикуй домашний IP, содержимое `.env` или логи. Не открывай домашний компьютер в интернет без согласования с родителем/взрослым, который отвечает за сеть.
+GitHub Pages раздаёт только статические файлы. PLATWFC использует WebRTC DataChannel для прямой передачи состояния между двумя игроками — отдельный Node.js/Render сервер для этого режима не нужен.
+
+1. Оба игрока открывают опубликованный сайт GitHub Pages по HTTPS.
+2. Создатель комнаты нажимает **P2P ONLINE → СОЗДАТЬ ПРИГЛАШЕНИЕ** и отправляет код другу.
+3. Друг вставляет приглашение в раздел **ПОДКЛЮЧИТЬСЯ К ДРУГУ**, нажимает **СОЗДАТЬ ОТВЕТ** и отправляет ответный код создателю.
+4. Создатель вставляет ответ в поле **ОТВЕТ ДРУГА** и нажимает **ПОДКЛЮЧИТЬ ДРУГА**.
+5. После открытия DataChannel позиции, скорость, направление и действия игроков передаются напрямую.
+
+Коды приглашения и ответа — это SDP-сигнальные данные WebRTC. Отправляй их только тому человеку, с которым собираешься играть. Сигналинг выполняется вручную, поэтому отдельный сервер обмена кодами не требуется.
+
+### Ограничения P2P
+
+- Текущая версия поддерживает одного удалённого игрока на комнату.
+- Для обнаружения маршрута используется публичный STUN-сервер. TURN-реле не настроено: некоторые роутеры, мобильные сети, VPN или строгие NAT могут блокировать прямое соединение.
+- Если соединение не устанавливается, это ограничение сетевого маршрута, а не GitHub Pages. Для гарантированной работы в таких сетях понадобится TURN-реле или другой транспорт.
+- P2P не создаёт публичный список комнат и не обеспечивает аккаунты, серверные права или постоянное хранилище.
+- Сохранения и DLC остаются локальными для каждого браузера.
 
 ## Протокол v1
 
@@ -137,16 +153,3 @@ https://github.com/voloda06346/platwfc-2-5d-platformer
 Процедурный gait-модуль `src/animation.js` управляет противоположным движением рук и ног, фазой подъёма колена, сгибанием локтя, работой стоп, мягким вертикальным импульсом и компенсацией поворота таза плечевым поясом. Анимация плавно переходит от бега к спринту и затухает при остановке. Отдельные позы прыжка, длинного прыжка, нырка, удара вниз и кувырка сохраняются. Модуль общий для локального игрока, ботов и удалённых игроков.
 
 
-## PLATWFC Cloud Online
-
-The browser client can stay on GitHub Pages while multiplayer runs on a separate Node.js WebSocket service.
-
-1. The repository includes a Render Blueprint at `render.yaml`.
-2. In Render, create a new Blueprint deployment and connect this GitHub repository.
-3. Render reads the Blueprint and creates the `platwfc-cloud` web service from the `server/` directory.
-4. The client uses `wss://platwfc-cloud.onrender.com/ws` by default on GitHub Pages. If Render assigns a different service URL, update `src/cloud-config.js` with that exact WSS address.
-5. GitHub Pages continues to publish the static game client; the cloud server handles online rooms and player state.
-
-The free Render service can sleep after 15 minutes without inbound traffic. The first connection after sleep can take about a minute. It is suitable for testing and hobby sessions, not guaranteed always-on production hosting. Active WebSocket traffic keeps it awake. Cloud Workshop uploads use the service's temporary filesystem and should not be treated as permanent storage. The client sends an application-level keepalive every 25 seconds while connected. See the [Render free service limits](https://render.com/docs/free) and [WebSocket documentation](https://render.com/docs/websocket).
-
-Cloud endpoint health check: `https://platwfc-cloud.onrender.com/health`.
