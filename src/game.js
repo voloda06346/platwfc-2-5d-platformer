@@ -5,7 +5,6 @@ import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 import { AdaptiveQualityController } from "./performance.js";
 import { createRunPose } from "./animation.js";
-import { PLATWFC_CLOUD_WS_URL, PLATWFC_CLOUD_HTTP_URL } from "./cloud-config.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -646,28 +645,112 @@ twinSlopButton?.addEventListener("click", () => {
 updateTwinSlopButton();
 
 const isLocalHost = ["localhost", "127.0.0.1"].includes(location.hostname);
-const localSocketUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
-const serverUrl = params.get("server") || (isLocalHost ? localSocketUrl : PLATWFC_CLOUD_WS_URL);
-const workshopApiUrl = isLocalHost ? "/api/workshop" : `${PLATWFC_CLOUD_HTTP_URL}/api/workshop`;
-const hasWorkshopServer = isLocalHost || Boolean(PLATWFC_CLOUD_HTTP_URL);
+net.textContent = "P2P READY · OFFLINE";
 
-function connectPlayer() {
-  if (!serverUrl) {
-    net.textContent = "OFFLINE PREVIEW";
+multiplayer.addEventListener("connecting", () => { net.textContent = "P2P CONNECTING"; });
+multiplayer.addEventListener("connected", () => { net.textContent = "P2P CONNECTED"; });
+multiplayer.addEventListener("connection-error", event => {
+  net.textContent = "P2P CONNECTION ERROR";
+  const message = event.detail?.message;
+  if (message) setOnlineStatus(message, true);
+});
+multiplayer.addEventListener("disconnected", () => { net.textContent = "P2P OFFLINE"; });
+
+const onlineModal = document.querySelector("#online-modal");
+const onlineOpen = document.querySelector("#online-open");
+const onlineClose = document.querySelector("#online-close");
+const onlineBackdrop = document.querySelector("#online-backdrop");
+const onlineStatus = document.querySelector("#online-status");
+const offerOutput = document.querySelector("#online-offer-output");
+const offerInput = document.querySelector("#online-offer-input");
+const answerOutput = document.querySelector("#online-answer-output");
+const answerInput = document.querySelector("#online-answer-input");
+
+function setOnlineStatus(message, isError = false) {
+  if (!onlineStatus) return;
+  onlineStatus.textContent = message;
+  onlineStatus.style.color = isError ? "#ffb3a5" : "#baf3ff";
+}
+
+function openOnlinePanel() {
+  if (!onlineModal) return;
+  onlineModal.hidden = false;
+  onlineModal.setAttribute("aria-hidden", "false");
+}
+function closeOnlinePanel() {
+  if (!onlineModal) return;
+  onlineModal.hidden = true;
+  onlineModal.setAttribute("aria-hidden", "true");
+}
+onlineOpen?.addEventListener("click", openOnlinePanel);
+onlineClose?.addEventListener("click", closeOnlinePanel);
+onlineBackdrop?.addEventListener("click", closeOnlinePanel);
+
+async function copyOnlineCode(element, label) {
+  const value = element?.value || "";
+  if (!value) {
+    setOnlineStatus("Сначала создай код подключения.", true);
     return;
   }
-  net.textContent = "CONNECTING TO PLATWFC";
-  multiplayer.connect(serverUrl, {
-    name: localName,
-    room: params.get("room") || "lobby"
-  });
+  try {
+    await navigator.clipboard.writeText(value);
+    setOnlineStatus(`${label}: СКОПИРОВАНО`);
+  } catch {
+    element.focus();
+    element.select();
+    setOnlineStatus("Выдели код и скопируй его сочетанием Ctrl+C.");
+  }
 }
-connectPlayer();
 
-multiplayer.addEventListener("connecting", () => { net.textContent = "CONNECTING TO PLATWFC"; });
-multiplayer.addEventListener("connected", () => { net.textContent = "PLATWFC CONNECTED"; });
-multiplayer.addEventListener("connection-error", () => { net.textContent = "CONNECTION ERROR"; });
-multiplayer.addEventListener("disconnected", () => { net.textContent = "PLATWFC OFFLINE"; });
+document.querySelector("#online-create-offer")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    offerOutput.value = await multiplayer.createOffer(localName);
+    setOnlineStatus("ПРИГЛАШЕНИЕ ГОТОВО · ОТПРАВЬ ЕГО ДРУГУ");
+  } catch (error) {
+    setOnlineStatus(error.message || "Не удалось создать приглашение.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#online-create-answer")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    answerOutput.value = await multiplayer.acceptOffer(offerInput.value, localName);
+    setOnlineStatus("ОТВЕТ ГОТОВ · ОТПРАВЬ ЕГО СОЗДАТЕЛЮ КОМНАТЫ");
+  } catch (error) {
+    setOnlineStatus(error.message || "Не удалось обработать приглашение.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#online-accept-answer")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await multiplayer.acceptAnswer(answerInput.value);
+    setOnlineStatus("ОТВЕТ ПРИНЯТ · ОЖИДАНИЕ P2P-СОЕДИНЕНИЯ…");
+  } catch (error) {
+    setOnlineStatus(error.message || "Не удалось принять ответ.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#online-copy-offer")?.addEventListener("click", () => copyOnlineCode(offerOutput, "ПРИГЛАШЕНИЕ"));
+document.querySelector("#online-copy-answer")?.addEventListener("click", () => copyOnlineCode(answerOutput, "ОТВЕТ"));
+document.querySelector("#online-disconnect")?.addEventListener("click", () => {
+  multiplayer.disconnect();
+  offerOutput.value = "";
+  answerOutput.value = "";
+  answerInput.value = "";
+  setOnlineStatus("ОТКЛЮЧЕНО · P2P ГОТОВ К НОВОМУ СОЕДИНЕНИЮ");
+});
+
 
 if (applyNameButton) {
   applyNameButton.addEventListener("click", () => {
@@ -1335,7 +1418,7 @@ function makeAddonCard(addon, isInstalled) {
   button.className = "install-button";
   button.type = "button";
   button.textContent = isInstalled ? "УСТАНОВЛЕНО" : "↓ УСТАНОВИТЬ";
-  button.disabled = isInstalled || !isLocalHost;
+  button.disabled = isInstalled;
   button.addEventListener("click", () => installAddon(addon));
 
   card.append(icon, title, description, meta, button);
@@ -1370,45 +1453,72 @@ function renderWorkshop() {
     }
   }
 
-  if (starterButton) starterButton.disabled = !hasWorkshopServer;
+  if (starterButton) starterButton.disabled = false;
+}
+
+const WORKSHOP_STORAGE_KEY = "platwfc-workshop-v1";
+
+function normalizeLocalAddon(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Дополнение должно быть JSON-объектом.");
+  const id = String(input.id || "").toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) throw new Error("id: нужны 2–40 латинских букв, цифр или дефисов.");
+  const type = String(input.type || "");
+  if (!["level", "cosmetic", "music", "movement"].includes(type)) throw new Error("Неизвестный тип дополнения.");
+  const safeText = (value, fallback, max) => String(value ?? fallback).replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, max) || fallback;
+  const addon = { schema: 1, id, type, name: safeText(input.name, "Untitled add-on", 48), author: safeText(input.author, "Community", 32), version: safeText(input.version, "1.0.0", 16), description: safeText(input.description, "Community add-on for PLATWFC.", 180) };
+  if (type === "level") {
+    if (!Array.isArray(input.platforms) || input.platforms.length < 1 || input.platforms.length > 24) throw new Error("Уровень должен содержать от 1 до 24 платформ.");
+    addon.platforms = input.platforms.map((p, i) => {
+      const n = (key, min, max) => { const v = Number(p?.[key]); if (!Number.isFinite(v) || v < min || v > max) throw new Error(`Платформа ${i+1}: неверное поле ${key}.`); return v; };
+      const color = String(p.color || "#70d49a");
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("Цвет платформы должен быть в формате #RRGGBB.");
+      return { x:n("x",-200,200), z:n("z",-200,200), width:n("width",1,24), depth:n("depth",1,24), height:n("height",-5,60), color };
+    });
+  } else if (type === "cosmetic") {
+    addon.bodyColor = String(input.bodyColor || "#3b9d9a");
+    addon.accentColor = String(input.accentColor || "#ffd36e");
+    if (![addon.bodyColor, addon.accentColor].every(v => /^#[0-9a-fA-F]{6}$/.test(v))) throw new Error("Цвета костюма должны быть в формате #RRGGBB.");
+  } else if (type === "music") {
+    addon.mood = String(input.mood || "adventure");
+    if (!["adventure", "sunset", "arcade"].includes(addon.mood)) throw new Error("Неизвестная музыкальная тема.");
+  } else if (type === "movement") {
+    for (const [key, max] of [["speedMultiplier",4],["sprintMultiplier",4],["accelerationMultiplier",3]]) {
+      if (typeof input[key] !== "number" || !Number.isFinite(input[key]) || input[key] < 1 || input[key] > max) throw new Error(`${key}: допустимое значение от 1 до ${max}.`);
+      addon[key] = input[key];
+    }
+  }
+  return addon;
+}
+
+function readLocalWorkshop() {
+  try {
+    const data = JSON.parse(localStorage.getItem(WORKSHOP_STORAGE_KEY) || "[]");
+    return Array.isArray(data) ? data.slice(0, 100) : [];
+  } catch { return []; }
 }
 
 async function refreshWorkshop() {
-  if (!hasWorkshopServer) {
-    showWorkshopMessage("Укажи адрес PLATWFC Cloud для онлайн-мастерской.", true);
-    installedAddons = [];
-    renderWorkshop();
-    return;
+  installedAddons = readLocalWorkshop();
+  for (const addon of installedAddons) {
+    try { applyAddon(normalizeLocalAddon(addon)); } catch {}
   }
-  try {
-    const response = await fetch(workshopApiUrl, { cache: "no-store" });
-    if (!response.ok) throw new Error("Workshop API is unavailable");
-    const data = await response.json();
-    installedAddons = Array.isArray(data.addons) ? data.addons : [];
-    for (const addon of installedAddons) applyAddon(addon);
-    renderWorkshop();
-    const speedStatus = activeMovement.speedMultiplier > 1 || activeMovement.sprintMultiplier > 1 ? " · ⚡ SUPER SPEED ACTIVE" : "";
-    showWorkshopMessage(`ПАПКА ${data.folder || "dlc-workshop"} · УСТАНОВЛЕНО: ${installedAddons.length}${speedStatus}`);
-  } catch (error) {
-    showWorkshopMessage("Не удалось подключиться к локальной мастерской. Перезапусти сервер.", true);
-  }
+  renderWorkshop();
+  const speedStatus = activeMovement.speedMultiplier > 1 || activeMovement.sprintMultiplier > 1 ? " · ⚡ SUPER SPEED ACTIVE" : "";
+  showWorkshopMessage(`BROWSER STORAGE · УСТАНОВЛЕНО: ${installedAddons.length}${speedStatus}`);
 }
 
-async function installAddon(addon) {
-  if (!hasWorkshopServer) {
-    showWorkshopMessage("Сначала настрой сервер PLATWFC Cloud.", true);
-    return;
-  }
+async function installAddon(input) {
   try {
-    const response = await fetch(workshopApiUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(addon)
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Не удалось установить DLC");
-    await refreshWorkshop();
-    showWorkshopMessage(`УСТАНОВЛЕНО: ${result.addon.name} · Сохранено в dlc-workshop`);
+    const addon = normalizeLocalAddon(input);
+    const current = readLocalWorkshop();
+    if (current.some(item => item.id === addon.id)) throw new Error("Дополнение с таким ID уже установлено.");
+    if (current.length >= 100) throw new Error("Достигнут лимит в 100 дополнений.");
+    current.push(addon);
+    localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify(current));
+    installedAddons = current;
+    applyAddon(addon);
+    renderWorkshop();
+    showWorkshopMessage(`УСТАНОВЛЕНО: ${addon.name} · СОХРАНЕНО В ЭТОМ БРАУЗЕРЕ`);
   } catch (error) {
     showWorkshopMessage(error.message || "Ошибка установки дополнения", true);
   }
@@ -1425,16 +1535,8 @@ async function importAddonFile(file) {
     return;
   }
   try {
-    const addon = JSON.parse(await file.text());
-    const response = await fetch(workshopApiUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(addon)
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Сервер отклонил дополнение");
-    await refreshWorkshop();
-    showWorkshopMessage(`ИМПОРТИРОВАНО: ${result.addon.name} · Файл создан в dlc-workshop`);
+    const addon = normalizeLocalAddon(JSON.parse(await file.text()));
+    await installAddon(addon);
   } catch (error) {
     showWorkshopMessage(error.message || "Не удалось прочитать JSON дополнение", true);
   } finally {
@@ -1463,10 +1565,6 @@ addEventListener("keydown", event => {
 });
 
 workshopImportButton?.addEventListener("click", () => {
-  if (!hasWorkshopServer) {
-    showWorkshopMessage("Сначала настрой сервер PLATWFC Cloud.", true);
-    return;
-  }
   workshopFileInput?.click();
 });
 workshopFileInput?.addEventListener("change", () => importAddonFile(workshopFileInput.files?.[0]));
@@ -1492,10 +1590,6 @@ musicButton?.addEventListener("click", async () => {
 });
 
 checkDataButton?.addEventListener("click", async () => {
-  if (!isLocalHost) {
-    dataStatus.textContent = "Открой локальную игру через START-PLATWFC.bat.";
-    return;
-  }
   checkDataButton.disabled = true;
   dataStatus.textContent = "Проверяем файлы игры…";
   const files = ["/", "/style.css", "/src/game.js", "/src/audio.js", "/src/multiplayer.js", "/src/bots.js", "/legacy.html", "/legacy.js", "/legacy-bots.js"];
@@ -1504,13 +1598,12 @@ checkDataButton?.addEventListener("click", async () => {
       const response = await fetch(file, { method: "HEAD", cache: "no-store" });
       return response.ok;
     }));
-    const workshopResponse = await fetch(workshopApiUrl, { cache: "no-store" });
-    const ok = results.every(Boolean) && workshopResponse.ok;
+    const ok = results.every(Boolean);
     dataStatus.textContent = ok
-      ? "Все игровые файлы доступны. DLC-папка готова."
+      ? "Все игровые файлы доступны. DLC сохраняются в этом браузере."
       : "Некоторые данные не найдены. Запусти UPDATE-PLATWFC.bat.";
   } catch {
-    dataStatus.textContent = "Сервер данных недоступен. Проверь окно PLATWFC.";
+    dataStatus.textContent = "Не удалось проверить файлы. Проверь интернет-соединение.";
   } finally {
     checkDataButton.disabled = false;
   }
