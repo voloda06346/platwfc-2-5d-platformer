@@ -5,16 +5,17 @@ export class RoomManager {
 
   join(client, requestedRoom = "lobby") {
     const roomId = String(requestedRoom).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "lobby";
-    // A client may belong to only one room. Detach it from its previous room
-    // before joining another, so stale memberships cannot leak across rooms.
-    if (client.roomId && client.roomId !== roomId) this.leave(client);
-
     let room = this.rooms.get(roomId);
     if (!room) {
       room = { id: roomId, clients: new Map() };
       this.rooms.set(roomId, room);
     }
+
+    // Check capacity before detaching the current membership. A rejected
+    // room switch must leave the player connected to their existing room.
     if (!room.clients.has(client.id) && room.clients.size >= ROOM_CAPACITY) return null;
+    if (client.roomId && client.roomId !== roomId) this.leave(client);
+
     room.clients.set(client.id, client);
     client.roomId = roomId;
     return room;

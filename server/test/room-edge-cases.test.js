@@ -51,7 +51,7 @@ test("room identifiers are normalized and bounded", () => {
   const rooms = new RoomManager();
   const player = client("normalized");
   const room = rooms.join(player, "room name/with spaces and a very long suffix");
-  assert.equal(room.id, "roomnamewithspacesandaver");
+  assert.equal(room.id, "roomnamewithspacesandave");
   assert.ok(room.id.length <= 24);
 });
 
