@@ -31,7 +31,6 @@ const PUBLIC_FILES = new Set([
   "/src/progress.js",
   "/src/performance.js",
   "/src/animation.js",
-  "/src/cloud-config.js",
   "/src/multiplayer.js",
   "/src/audio.js",
   "/src/bots.js"
