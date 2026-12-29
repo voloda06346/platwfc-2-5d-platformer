@@ -1492,7 +1492,7 @@ function normalizeLocalAddon(input) {
 function readLocalWorkshop() {
   try {
     const data = JSON.parse(localStorage.getItem(WORKSHOP_STORAGE_KEY) || "[]");
-    return Array.isArray(data) ? data.slice(0, 100) : [];
+    return Array.isArray(data) ? data.slice(0, 100).map(item => { try { return normalizeLocalAddon(item); } catch { return null; } }).filter(Boolean) : [];
   } catch { return []; }
 }
 
@@ -1561,6 +1561,7 @@ workshopBackdrop?.addEventListener("click", closeWorkshop);
 workshopRefreshButton?.addEventListener("click", refreshWorkshop);
 addEventListener("keydown", event => {
   if (event.key === "Escape" && workshopModal && !workshopModal.hidden) closeWorkshop();
+  if (event.key === "Escape" && onlineModal && !onlineModal.hidden) closeOnlinePanel();
 });
 
 workshopImportButton?.addEventListener("click", () => {
