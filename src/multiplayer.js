@@ -3,7 +3,7 @@ const RTC_CONFIG = {
 };
 
 function safeName(value) {
-  return String(value || "Player").replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, 16) || "Player";
+  return String(value || "Player").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 16) || "Player";
 }
 
 function waitForIceGathering(pc, timeoutMs = 15000) {
