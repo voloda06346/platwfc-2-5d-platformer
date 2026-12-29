@@ -7,6 +7,7 @@ import { WebSocketServer } from "ws";
 import { RoomManager } from "./rooms.js";
 import { broadcast, parseMessage, send } from "./network.js";
 import { validateAddon } from "./addons.js";
+import { createCorsHeaders, isAllowedOrigin } from "./cloud.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -15,6 +16,12 @@ const DLC_DIR = resolve(PROJECT_ROOT, "dlc-workshop");
 const MAX_ADDON_BYTES = 64 * 1024;
 const rooms = new RoomManager();
 const clients = new Map();
+const ALLOWED_ORIGINS = new Set([
+  "https://voloda06346.github.io",
+  "http://localhost:8080",
+  "http://127.0.0.1:8080",
+  ...(process.env.PLATWFC_ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)
+]);
 
 const PUBLIC_FILES = new Set([
   "/index.html",
@@ -34,13 +41,14 @@ const MIME_TYPES = {
   ".css": "text/css; charset=utf-8"
 };
 
-function sendJson(res, status, value) {
+function sendJson(res, status, value, extraHeaders = {}) {
   const body = JSON.stringify(value);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "content-length": Buffer.byteLength(body),
     "cache-control": "no-store",
-    "x-content-type-options": "nosniff"
+    "x-content-type-options": "nosniff",
+    ...extraHeaders
   });
   res.end(body);
 }
@@ -104,25 +112,31 @@ const http = createServer(async (req, res) => {
   }
 
   if (url.pathname === "/api/workshop") {
+    const origin = req.headers.origin;
+    if (origin && !isAllowedOrigin(origin, ALLOWED_ORIGINS)) {
+      sendJson(res, 403, { error: "Origin is not allowed" });
+      return;
+    }
+    const cors = createCorsHeaders(origin, ALLOWED_ORIGINS);
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { ...cors, "access-control-max-age": "600" });
+      res.end();
+      return;
+    }
     if (req.method === "GET") {
       try {
         const addons = await listAddons();
-        sendJson(res, 200, { folder: "dlc-workshop", addons });
+        sendJson(res, 200, { folder: "dlc-workshop", addons }, cors);
       } catch {
-        sendJson(res, 500, { error: "Could not read the local workshop folder" });
+        sendJson(res, 500, { error: "Could not read the local workshop folder" }, cors);
       }
       return;
     }
 
     if (req.method === "POST") {
       try {
-        const requestOrigin = req.headers.origin;
-        if (requestOrigin && requestOrigin !== url.origin) {
-          sendJson(res, 403, { error: "Cross-origin workshop imports are not allowed" });
-          return;
-        }
         if (!String(req.headers["content-type"] || "").toLowerCase().includes("application/json")) {
-          sendJson(res, 415, { error: "Workshop imports require application/json" });
+          sendJson(res, 415, { error: "Workshop imports require application/json" }, cors);
           return;
         }
         const input = await readJsonBody(req);
@@ -131,7 +145,7 @@ const http = createServer(async (req, res) => {
         const target = resolve(DLC_DIR, `${addon.id}.json`);
         try {
           await stat(target);
-          sendJson(res, 409, { error: "An add-on with this id is already installed" });
+          sendJson(res, 409, { error: "An add-on with this id is already installed" }, cors);
           return;
         } catch {}
         await writeFile(target, JSON.stringify(addon, null, 2), { encoding: "utf8", flag: "wx" });
@@ -139,9 +153,9 @@ const http = createServer(async (req, res) => {
           installed: true,
           folder: "dlc-workshop",
           addon
-        });
+        }, cors);
       } catch (error) {
-        sendJson(res, error.statusCode || 400, { error: error.message || "Add-on import failed" });
+        sendJson(res, error.statusCode || 400, { error: error.message || "Add-on import failed" }, cors);
       }
       return;
     }
@@ -200,7 +214,7 @@ const http = createServer(async (req, res) => {
 const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: 2048 });
 
 function cleanName(value) {
-  return safeText(value, "Player", 16);
+  return String(value ?? "Player").replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, 16) || "Player";
 }
 function validPosition(value) {
   return Number.isFinite(value) ? Math.max(-10000, Math.min(10000, value)) : 0;
@@ -229,7 +243,6 @@ wss.on("connection", socket => {
     if (!message || typeof message.type !== "string") return;
 
     if (message.type === "join") {
-      leave(client);
       client.name = cleanName(message.name);
       const room = rooms.join(client, message.room);
       if (!room) {

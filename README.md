@@ -135,3 +135,18 @@ https://github.com/voloda06346/platwfc-2-5d-platformer
 ## Анимация бега
 
 Процедурный gait-модуль `src/animation.js` управляет противоположным движением рук и ног, фазой подъёма колена, сгибанием локтя, работой стоп, мягким вертикальным импульсом и компенсацией поворота таза плечевым поясом. Анимация плавно переходит от бега к спринту и затухает при остановке. Отдельные позы прыжка, длинного прыжка, нырка, удара вниз и кувырка сохраняются. Модуль общий для локального игрока, ботов и удалённых игроков.
+
+
+## PLATWFC Cloud Online
+
+The browser client can stay on GitHub Pages while multiplayer runs on a separate Node.js WebSocket service.
+
+1. The repository includes a Render Blueprint at `render.yaml`.
+2. In Render, create a new Blueprint deployment and connect this GitHub repository.
+3. Render reads the Blueprint and creates the `platwfc-cloud` web service from the `server/` directory.
+4. The client uses `wss://platwfc-cloud.onrender.com/ws` by default on GitHub Pages. If Render assigns a different service URL, update `src/cloud-config.js` with that exact WSS address.
+5. GitHub Pages continues to publish the static game client; the cloud server handles online rooms and player state.
+
+The free Render service can sleep after 15 minutes without inbound traffic. The first connection after sleep can take about a minute. It is suitable for testing and hobby sessions, not guaranteed always-on production hosting. Active WebSocket traffic keeps it awake. Cloud Workshop uploads use the service's temporary filesystem and should not be treated as permanent storage. See the [Render free service limits](https://render.com/docs/free) and [WebSocket documentation](https://render.com/docs/websocket).
+
+Cloud endpoint health check: `https://platwfc-cloud.onrender.com/health`.

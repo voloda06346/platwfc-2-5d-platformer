@@ -5,6 +5,7 @@ import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 import { AdaptiveQualityController } from "./performance.js";
 import { createRunPose } from "./animation.js";
+import { PLATWFC_CLOUD_WS_URL } from "./cloud-config.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -646,7 +647,7 @@ updateTwinSlopButton();
 
 const isLocalHost = ["localhost", "127.0.0.1"].includes(location.hostname);
 const localSocketUrl = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
-const serverUrl = params.get("server") || (isLocalHost ? localSocketUrl : "");
+const serverUrl = params.get("server") || (isLocalHost ? localSocketUrl : PLATWFC_CLOUD_WS_URL);
 
 function connectPlayer() {
   if (!serverUrl) {
@@ -1371,8 +1372,8 @@ function renderWorkshop() {
 }
 
 async function refreshWorkshop() {
-  if (!isLocalHost) {
-    showWorkshopMessage("Локальный Workshop работает через START-PLATWFC.bat.", true);
+  if (!isLocalHost && !PLATWFC_CLOUD_WS_URL) {
+    showWorkshopMessage("Укажи адрес PLATWFC Cloud для онлайн-мастерской.", true);
     installedAddons = [];
     renderWorkshop();
     return;
