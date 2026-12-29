@@ -5,6 +5,7 @@ import { CompanionBots } from "./bots.js";
 import { ProgressStore, ACHIEVEMENT_LABELS } from "./progress.js";
 import { AdaptiveQualityController } from "./performance.js";
 import { createRunPose } from "./animation.js";
+import { SettingsStore, QUALITY_PRESETS } from "./settings.js";
 
 const canvas = document.querySelector("#game");
 const coords = document.querySelector("#coords");
@@ -12,11 +13,14 @@ const net = document.querySelector("#network-status");
 const scoreLabel = document.querySelector("#score");
 const progressStatus = document.querySelector("#progress-status");
 const progressStore = new ProgressStore();
+const settingsStore = new SettingsStore();
 const nameInput = document.querySelector("#player-name");
 const applyNameButton = document.querySelector("#apply-name");
 const gameFrame = document.querySelector(".game-frame");
 const helperCursorElement = document.querySelector("#helper-cursor");
 const interactionPromptElement = document.querySelector("#interaction-prompt");
+const fpsStatus = document.querySelector("#fps-status");
+const checkpointStatus = document.querySelector("#checkpoint-status");
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -26,11 +30,19 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
+let qualityMode = settingsStore.snapshot().quality;
 const adaptiveQuality = new AdaptiveQualityController(scale => {
+  if (qualityMode !== "auto") return;
   const rect = canvas.getBoundingClientRect();
   renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * scale, 2));
   renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
 });
+
+function setRenderScale(scale) {
+  const rect = canvas.getBoundingClientRect();
+  renderer.setPixelRatio(Math.min((window.devicePixelRatio || 1) * scale, 2));
+  renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ac9e8);
@@ -49,6 +61,17 @@ sun.shadow.camera.top = 32;
 sun.shadow.camera.bottom = -32;
 scene.add(sun);
 
+function applyGraphicsSettings() {
+  const settings = settingsStore.snapshot();
+  qualityMode = settings.quality;
+  const preset = QUALITY_PRESETS[qualityMode] || QUALITY_PRESETS.auto;
+  adaptiveQuality.scale = preset.pixelRatio;
+  renderer.shadowMap.enabled = settings.shadows && preset.shadows;
+  sun.castShadow = settings.shadows && preset.shadows;
+  setRenderScale(preset.pixelRatio);
+}
+applyGraphicsSettings();
+
 const materials = {
   stoneDark: new THREE.MeshStandardMaterial({ color: 0x315c69, roughness: 0.95 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xffcf4a, metalness: 0.52, roughness: 0.3 })
@@ -60,6 +83,8 @@ const platforms = [];
 const coins = [];
 const fallingWalls = [];
 const movableObjects = [];
+const checkpointPlatforms = new Set([4, 7]);
+let activeCheckpoint = { x: 0, y: 0, z: 2, index: 0 };
 
 function addPlatform(x, z, width, depth, topY, color = 0x65c98d) {
   const side = new THREE.MeshStandardMaterial({ color, roughness: 0.94 });
@@ -95,6 +120,21 @@ addPlatform(1, -29.5, 5.2, 5.2, 2.8, 0x62bd83);
 addPlatform(-5, -35.5, 6.2, 6.2, 3.25, 0x70d49a);
 addPlatform(-11, -42, 5.2, 5.2, 4.0, 0x62bd83);
 addPlatform(-15, -49, 7, 7, 4.7, 0x70d49a);
+
+for (const index of checkpointPlatforms) {
+  const platform = platforms[index];
+  if (!platform) continue;
+  const beacon = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.075, 10, 28), new THREE.MeshStandardMaterial({ color: 0x8ff0bd, emissive: 0x1c8b65, emissiveIntensity: 1.15, metalness: 0.25, roughness: 0.3 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.18;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.05, 10), new THREE.MeshStandardMaterial({ color: 0x4abf9a, emissive: 0x155b48, emissiveIntensity: 0.45 }));
+  stem.position.y = 0.68;
+  beacon.add(ring, stem);
+  beacon.position.set(platform.x, platform.topY + 0.08, platform.z);
+  world.add(beacon);
+  platform.checkpointBeacon = beacon;
+}
 
 // Interactive stone panels inspired by touch/cursor gimmicks in 3D platformers.
 addFallingWall(0, -2.25, 0, 3.6, 2.55, 0x7894a8, "START GATE");
@@ -573,6 +613,9 @@ const player = {
   actionTimer: 0
 };
 let cameraYaw = 0;
+let paused = false;
+let fpsFrames = 0;
+let fpsElapsed = 0;
 let score = progressStore.snapshot().coins;
 progressStore.addEventListener("progress", event => {
   const unlocked = event.detail.unlocked || [];
@@ -776,6 +819,7 @@ function queueJump() {
   if (player.grounded && twinSlopEnabled) void audio.playJumpCue();
 }
 addEventListener("keydown", event => {
+  if (event.key === "Escape") { event.preventDefault(); togglePause(); return; }
   const key = normalizeKey(event.key);
   if (["w", "a", "s", "d", "space", "boost", "crouch", "q", "e", "r", "f"].includes(key)) event.preventDefault();
   if (key === "space" && !keys.has("space")) queueJump();
@@ -961,14 +1005,17 @@ function updatePlayer(dt, elapsed) {
   player.verticalVelocity -= gravity * dt;
   let nextY = player.position.y + player.verticalVelocity * dt;
   let landed = false;
+  let landedPlatformIndex = -1;
   if (player.verticalVelocity <= 0) {
-    for (const platform of platforms) {
+    for (let platformIndex = 0; platformIndex < platforms.length; platformIndex += 1) {
+      const platform = platforms[platformIndex];
       const inside = Math.abs(player.position.x - platform.x) < platform.width * 0.5 - 0.3 &&
         Math.abs(player.position.z - platform.z) < platform.depth * 0.5 - 0.3;
       if (inside && oldY >= platform.topY - 0.08 && nextY <= platform.topY) {
         nextY = platform.topY;
         player.verticalVelocity = 0;
         landed = true;
+        landedPlatformIndex = platformIndex;
         break;
       }
     }
@@ -977,12 +1024,17 @@ function updatePlayer(dt, elapsed) {
   const justLanded = landed && !player.grounded;
   player.grounded = landed;
   if (justLanded) {
+    if (checkpointPlatforms.has(landedPlatformIndex)) {
+      const platform = platforms[landedPlatformIndex];
+      activeCheckpoint = { x: platform.x, y: platform.topY, z: platform.z, index: landedPlatformIndex };
+      if (checkpointStatus) checkpointStatus.textContent = "CHECKPOINT " + String(landedPlatformIndex + 1).padStart(2, "0");
+    }
     player.action = "none";
     player.actionTimer = 0;
   }
 
   if (player.position.y < -18) {
-    player.position.set(0, 0, 2);
+    player.position.set(activeCheckpoint.x, activeCheckpoint.y, activeCheckpoint.z);
     player.velocity.set(0, 0, 0);
     player.verticalVelocity = 0;
     player.grounded = true;
@@ -1609,6 +1661,64 @@ checkDataButton?.addEventListener("click", async () => {
   }
 });
 
+
+const settingsModal = document.querySelector("#settings-modal");
+const settingsOpen = document.querySelector("#settings-open");
+const settingsClose = document.querySelector("#settings-close");
+const settingsBackdrop = document.querySelector("#settings-backdrop");
+const qualitySelect = document.querySelector("#quality-select");
+const shadowsToggle = document.querySelector("#shadows-toggle");
+const fpsToggle = document.querySelector("#fps-toggle");
+function openSettings() {
+  const value = settingsStore.snapshot();
+  if (qualitySelect) qualitySelect.value = value.quality;
+  if (shadowsToggle) shadowsToggle.checked = value.shadows;
+  if (fpsToggle) fpsToggle.checked = value.showFps;
+  if (settingsModal) { settingsModal.hidden = false; settingsModal.setAttribute("aria-hidden", "false"); }
+}
+function closeSettings() {
+  if (settingsModal) { settingsModal.hidden = true; settingsModal.setAttribute("aria-hidden", "true"); }
+}
+function applySettings(patch) {
+  settingsStore.update(patch);
+  applyGraphicsSettings();
+  if (fpsStatus) fpsStatus.hidden = !settingsStore.snapshot().showFps;
+}
+settingsOpen?.addEventListener("click", openSettings);
+settingsClose?.addEventListener("click", closeSettings);
+settingsBackdrop?.addEventListener("click", closeSettings);
+qualitySelect?.addEventListener("change", () => applySettings({ quality: qualitySelect.value }));
+shadowsToggle?.addEventListener("change", () => applySettings({ shadows: shadowsToggle.checked }));
+fpsToggle?.addEventListener("change", () => applySettings({ showFps: fpsToggle.checked }));
+if (fpsStatus) fpsStatus.hidden = !settingsStore.snapshot().showFps;
+
+function setPaused(value) {
+  paused = Boolean(value);
+  const modal = document.querySelector("#pause-modal");
+  if (modal) { modal.hidden = !paused; modal.setAttribute("aria-hidden", String(!paused)); }
+  const button = document.querySelector("#pause-open");
+  if (button) button.textContent = paused ? "▶ RESUME" : "Ⅱ PAUSE";
+  if (paused) { keys.clear(); gamepadKeys.clear(); jumpQueued = false; actionQueued = null; }
+}
+function togglePause() { setPaused(!paused); }
+document.querySelector("#pause-open")?.addEventListener("click", togglePause);
+document.querySelector("#pause-backdrop")?.addEventListener("click", () => setPaused(false));
+document.querySelector("#resume-game")?.addEventListener("click", () => setPaused(false));
+document.querySelector("#pause-settings")?.addEventListener("click", () => { setPaused(false); openSettings(); });
+document.querySelector("#restart-game")?.addEventListener("click", () => {
+  player.position.set(0, 0, 2);
+  player.velocity.set(0, 0, 0);
+  player.verticalVelocity = 0;
+  player.grounded = true;
+  player.facing = 0;
+  player.action = "none";
+  player.actionTimer = 0;
+  activeCheckpoint = { x: 0, y: 0, z: 2, index: 0 };
+  if (checkpointStatus) checkpointStatus.textContent = "CHECKPOINT 01";
+  playerMesh.position.copy(player.position);
+  setPaused(false);
+});
+
 refreshWorkshop();
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || isLocalHost)) {
@@ -1621,20 +1731,29 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   const elapsed = clock.elapsedTime;
-  adaptiveQuality.sample(dt);
-  pollGamepad(dt);
-  updatePlayer(dt, elapsed);
-  updateRemotes(dt, elapsed);
-  bots.update(dt, elapsed, animateAvatar);
-  updateCamera(dt);
-  updateFallingWalls(dt);
-  refreshAimedTarget();
-  if (heldObject && gamepadCursorActive) moveHeldObjectToCursor();
-  if (interactionQueued) {
-    interactionQueued = false;
-    activateAimedWall();
+  if (!paused) {
+    if (qualityMode === "auto") adaptiveQuality.sample(dt);
+    pollGamepad(dt);
+    updatePlayer(dt, elapsed);
+    updateRemotes(dt, elapsed);
+    bots.update(dt, elapsed, animateAvatar);
+    updateCamera(dt);
+    updateFallingWalls(dt);
+    refreshAimedTarget();
+    if (heldObject && gamepadCursorActive) moveHeldObjectToCursor();
+    if (interactionQueued) {
+      interactionQueued = false;
+      activateAimedWall();
+    }
+    updateCoins(elapsed, dt);
   }
-  updateCoins(elapsed, dt);
+  fpsFrames += 1;
+  fpsElapsed += dt;
+  if (fpsElapsed >= 0.5) {
+    if (fpsStatus && !fpsStatus.hidden) fpsStatus.textContent = Math.round(fpsFrames / fpsElapsed) + " FPS";
+    fpsFrames = 0;
+    fpsElapsed = 0;
+  }
   coords.textContent =
     "X " + player.position.x.toFixed(1) +
     " · Z " + player.position.z.toFixed(1) +
